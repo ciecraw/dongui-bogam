@@ -1,0 +1,138 @@
+<nav class="sidebar" id="sidebar">
+  <button class="sidebar-toggle" id="sidebar-toggle" aria-label="메뉴 열기/닫기">
+    <span>☰</span>
+  </button>
+  <div class="sidebar-content">
+    <h3 class="sidebar-title">東醫寶鑑</h3>
+    <ul class="sidebar-sections">
+      {{ $currentPath := .RelPermalink }}
+      {{ $sections := slice }}
+      {{ range .Site.Pages }}
+        {{ if and (eq .Section "posts") .File }}
+          {{ $dir := path.Dir .File.Path }}
+          {{ if and (ne $dir ".") (ne $dir "posts") }}
+            {{ $clean := strings.TrimPrefix "posts/" $dir }}
+            {{ $sections = $sections | append $clean }}
+          {{ end }}
+        {{ end }}
+      {{ end }}
+      {{ $sections = $sections | uniq | sort }}
+      {{ range $sections }}
+        {{ $sectionName := . }}
+        {{ $count := 0 }}
+        {{ $hasActive := false }}
+        {{ range $.Site.Pages }}
+          {{ if and (eq .Section "posts") .File }}
+            {{ $dir := strings.TrimPrefix "posts/" (path.Dir .File.Path) }}
+            {{ if eq $dir $sectionName }}
+              {{ $count = add $count 1 }}
+              {{ if eq .RelPermalink $currentPath }}
+                {{ $hasActive = true }}
+              {{ end }}
+            {{ end }}
+          {{ end }}
+        {{ end }}
+        <li class="sidebar-section">
+          <a href="javascript:void(0)" class="section-toggle{{ if $hasActive }} section-active{{ end }}" data-section="{{ $sectionName }}">
+            <span class="section-arrow">{{ if $hasActive }}▼{{ else }}▶{{ end }}</span>
+            <span class="section-name">{{ $sectionName }}</span>
+            <span class="section-count">{{ $count }}</span>
+          </a>
+          <ul class="section-posts" data-section="{{ $sectionName }}" style="{{ if $hasActive }}display:block{{ else }}display:none{{ end }}">
+            {{ range $.Site.Pages.ByTitle }}
+              {{ if and (eq .Section "posts") .File }}
+                {{ $dir := strings.TrimPrefix "posts/" (path.Dir .File.Path) }}
+                {{ if eq $dir $sectionName }}
+                  <li><a href="{{ .Permalink }}" class="{{ if eq .RelPermalink $currentPath }}post-active{{ end }}">{{ .Title }}</a></li>
+                {{ end }}
+              {{ end }}
+            {{ end }}
+          </ul>
+        </li>
+      {{ end }}
+    </ul>
+  </div>
+</nav>
+
+<script>
+(function() {
+  var STORAGE_KEY_SIDEBAR = 'sidebar-open';
+  var STORAGE_KEY_SECTIONS = 'sidebar-sections';
+
+  // Restore sidebar open state
+  function restoreSidebarState() {
+    var sidebar = document.getElementById('sidebar');
+    if (localStorage.getItem(STORAGE_KEY_SIDEBAR) === 'true') {
+      sidebar.classList.add('open');
+    }
+  }
+
+  // Restore expanded sections (merge with server-rendered active section)
+  function restoreSectionState() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY_SECTIONS) || '{}'); } catch(e) {}
+
+    document.querySelectorAll('.section-toggle').forEach(function(btn) {
+      var section = btn.dataset.section;
+      var list = document.querySelector('.section-posts[data-section="' + section + '"]');
+      var arrow = btn.querySelector('.section-arrow');
+      var isActiveSection = btn.classList.contains('section-active');
+
+      // Show if: saved as open OR has active page
+      if (saved[section] === true || isActiveSection) {
+        list.style.display = 'block';
+        arrow.textContent = '▼';
+      } else if (saved[section] === false && !isActiveSection) {
+        list.style.display = 'none';
+        arrow.textContent = '▶';
+      }
+    });
+  }
+
+  // Save which sections are expanded
+  function saveSectionState() {
+    var state = {};
+    document.querySelectorAll('.section-toggle').forEach(function(btn) {
+      var section = btn.dataset.section;
+      var list = document.querySelector('.section-posts[data-section="' + section + '"]');
+      state[section] = list.style.display !== 'none';
+    });
+    localStorage.setItem(STORAGE_KEY_SECTIONS, JSON.stringify(state));
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    restoreSidebarState();
+    restoreSectionState();
+
+    // Scroll active post into view
+    var activePost = document.querySelector('.post-active');
+    if (activePost) {
+      activePost.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+
+    // Toggle sections
+    document.querySelectorAll('.section-toggle').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var section = this.dataset.section;
+        var list = document.querySelector('.section-posts[data-section="' + section + '"]');
+        var arrow = this.querySelector('.section-arrow');
+        if (list.style.display === 'none') {
+          list.style.display = 'block';
+          arrow.textContent = '▼';
+        } else {
+          list.style.display = 'none';
+          arrow.textContent = '▶';
+        }
+        saveSectionState();
+      });
+    });
+
+    // Toggle sidebar (mobile)
+    document.getElementById('sidebar-toggle').addEventListener('click', function() {
+      var sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('open');
+      localStorage.setItem(STORAGE_KEY_SIDEBAR, sidebar.classList.contains('open'));
+    });
+  });
+})();
+</script>
